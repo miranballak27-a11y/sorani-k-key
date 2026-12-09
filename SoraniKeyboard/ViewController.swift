@@ -10,6 +10,8 @@ final class ViewController: UIViewController {
     private let aiSwitch = UISwitch()
     private let aiProviderControl = UISegmentedControl(items: ["Gemini (Free)", "OpenAI"])
     private let aiKeyField = UITextField()
+    private let verifyKeyButton = UIButton(type: .system)
+    private let aiVerifyStatusLabel = UILabel()
     private let themeControl = UISegmentedControl(items: ["System", "Light", "Dark"])
     private let testField = UITextView()
     private let placeholderLabel = UILabel()
@@ -209,7 +211,7 @@ final class ViewController: UIViewController {
         let aiCard = makeCard()
         aiProviderControl.addTarget(self, action: #selector(preferenceChanged), for: .valueChanged)
 
-        aiKeyField.placeholder = "Optional API key (for Translate & Smart AI)"
+        aiKeyField.placeholder = "Paste Gemini or OpenAI API key"
         aiKeyField.isSecureTextEntry = true
         aiKeyField.autocapitalizationType = .none
         aiKeyField.autocorrectionType = .no
@@ -217,8 +219,21 @@ final class ViewController: UIViewController {
         aiKeyField.clearButtonMode = .whileEditing
         aiKeyField.addTarget(self, action: #selector(preferenceChanged), for: .editingChanged)
 
+        var verifyCfg = UIButton.Configuration.tinted()
+        verifyCfg.title = "Save & Verify API Key"
+        verifyCfg.image = UIImage(systemName: "checkmark.shield.fill")
+        verifyCfg.imagePadding = 6
+        verifyCfg.cornerStyle = .medium
+        verifyKeyButton.configuration = verifyCfg
+        verifyKeyButton.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        verifyKeyButton.addTarget(self, action: #selector(verifyAPIKeyTapped), for: .touchUpInside)
+
+        aiVerifyStatusLabel.font = .preferredFont(forTextStyle: .footnote)
+        aiVerifyStatusLabel.numberOfLines = 0
+        aiVerifyStatusLabel.isHidden = true
+
         let aiNote = UILabel()
-        aiNote.text = "Works offline for smart Sorani predictions, spelling fix, and formal templates. Add a free Gemini or OpenAI key for instant Kurdish ↔ English translation & AI rewrite."
+        aiNote.text = "Works offline for smart Sorani predictions, spelling fix, and formal templates. Add a free Gemini or OpenAI key for Kurdish ↔ English translation & AI rewrite (requires Allow Full Access in Keyboard Settings)."
         aiNote.font = .preferredFont(forTextStyle: .caption1)
         aiNote.textColor = .secondaryLabel
         aiNote.numberOfLines = 0
@@ -234,6 +249,8 @@ final class ViewController: UIViewController {
             makeDivider(),
             aiProviderControl,
             aiKeyField,
+            verifyKeyButton,
+            aiVerifyStatusLabel,
             aiNote
         ])
         aiStack.axis = .vertical
@@ -294,6 +311,75 @@ final class ViewController: UIViewController {
         if let url = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(url)
         }
+    }
+
+    @objc private func verifyAPIKeyTapped() {
+        view.endEditing(true)
+        preferenceChanged()
+
+        let key = (aiKeyField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else {
+            aiVerifyStatusLabel.text = "⚠️ Please paste your API key first."
+            aiVerifyStatusLabel.textColor = .systemOrange
+            aiVerifyStatusLabel.isHidden = false
+            return
+        }
+
+        verifyKeyButton.isEnabled = false
+        aiVerifyStatusLabel.text = "⏳ Verifying key..."
+        aiVerifyStatusLabel.textColor = .secondaryLabel
+        aiVerifyStatusLabel.isHidden = false
+
+        let isGemini = aiProviderControl.selectedSegmentIndex == 0
+        let req: URLRequest
+        if isGemini {
+            let encoded = key.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? key
+            guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=\(encoded)") else { return }
+            var r = URLRequest(url: url)
+            r.httpMethod = "POST"
+            r.timeoutInterval = 15
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            r.httpBody = try? JSONSerialization.data(withJSONObject: ["contents": [["parts": [["text": "Reply with OK"]]]]])
+            req = r
+        } else {
+            guard let url = URL(string: "https://api.openai.com/v1/chat/completions") else { return }
+            var r = URLRequest(url: url)
+            r.httpMethod = "POST"
+            r.timeoutInterval = 15
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+            r.httpBody = try? JSONSerialization.data(withJSONObject: [
+                "model": "gpt-4o-mini",
+                "messages": [["role": "user", "content": "Reply with OK"]],
+                "max_tokens": 5
+            ])
+            req = r
+        }
+
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, error in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.verifyKeyButton.isEnabled = true
+                if let error = error {
+                    self.aiVerifyStatusLabel.text = "❌ \(error.localizedDescription)"
+                    self.aiVerifyStatusLabel.textColor = .systemRed
+                    return
+                }
+                guard let data = data,
+                      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                    self.aiVerifyStatusLabel.text = "❌ Invalid response from server."
+                    self.aiVerifyStatusLabel.textColor = .systemRed
+                    return
+                }
+                if let errObj = json["error"] as? [String: Any], let msg = errObj["message"] as? String {
+                    self.aiVerifyStatusLabel.text = "❌ \(msg)"
+                    self.aiVerifyStatusLabel.textColor = .systemRed
+                    return
+                }
+                self.aiVerifyStatusLabel.text = "✅ Verified & saved! Make sure Allow Full Access is ON in Keyboard Settings."
+                self.aiVerifyStatusLabel.textColor = .systemGreen
+            }
+        }.resume()
     }
 
     private func makeSectionHeader(_ text: String) -> UILabel {

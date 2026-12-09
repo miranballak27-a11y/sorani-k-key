@@ -73,7 +73,8 @@ final class SoraniAIClient {
     }
 
     private func callGemini(prompt: String, key: String, completion: @escaping (Result<String, SoraniAIError>) -> Void) {
-        guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=\(key)") else {
+        let encodedKey = key.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? key
+        guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=\(encodedKey)") else {
             completion(.failure(SoraniAIError(message: "Invalid Gemini URL")))
             return
         }
@@ -92,8 +93,15 @@ final class SoraniAIClient {
                 return
             }
             guard let data = data,
-                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let candidates = json["candidates"] as? [[String: Any]],
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                DispatchQueue.main.async { completion(.failure(SoraniAIError(message: "Empty response (check Allow Full Access)"))) }
+                return
+            }
+            if let errObj = json["error"] as? [String: Any], let msg = errObj["message"] as? String {
+                DispatchQueue.main.async { completion(.failure(SoraniAIError(message: msg))) }
+                return
+            }
+            guard let candidates = json["candidates"] as? [[String: Any]],
                   let content = candidates.first?["content"] as? [String: Any],
                   let parts = content["parts"] as? [[String: Any]],
                   let reply = parts.first?["text"] as? String else {
