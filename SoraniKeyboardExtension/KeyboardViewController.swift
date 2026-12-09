@@ -107,7 +107,10 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     // MARK: - Apple System Colors
     private var isDark: Bool {
-        traitCollection.userInterfaceStyle == .dark
+        let mode = defaults.object(forKey: "keyboardTheme") as? Int ?? 0
+        if mode == 1 { return false }
+        if mode == 2 { return true }
+        return traitCollection.userInterfaceStyle == .dark
     }
 
     private var keyboardBackgroundColor: UIColor {
@@ -461,10 +464,12 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     // MARK: - Key Actions
     @objc private func keyTouchDown(_ sender: UIButton) {
         playAppleKeyClick()
+        sender.backgroundColor = isDark ? UIColor(white: 0.38, alpha: 1.0) : UIColor(white: 0.88, alpha: 1.0)
         showKeyPreview(for: sender)
     }
 
     @objc private func keyTouchUp(_ sender: UIButton) {
+        sender.backgroundColor = letterKeyColor
         hideKeyPreview()
         guard let title = sender.title(for: .normal) else { return }
         textDocumentProxy.insertText(title)
@@ -476,6 +481,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     @objc private func keyCancelled(_ sender: UIButton) {
+        sender.backgroundColor = letterKeyColor
         hideKeyPreview()
     }
 
@@ -634,8 +640,9 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         let frameInView = button.convert(button.bounds, to: view)
         let previewW = max(frameInView.width + 16, 48)
         let previewH: CGFloat = 54
+        let clampedX = min(max(frameInView.midX - previewW / 2, 4), view.bounds.width - previewW - 4)
         let preview = UIView(frame: CGRect(
-            x: frameInView.midX - previewW / 2,
+            x: clampedX,
             y: frameInView.minY - previewH - 4,
             width: previewW,
             height: previewH

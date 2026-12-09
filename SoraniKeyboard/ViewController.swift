@@ -7,15 +7,25 @@ final class ViewController: UIViewController {
     private let autocorrectSwitch = UISwitch()
     private let hapticSwitch = UISwitch()
     private let numberRowSwitch = UISwitch()
+    private let themeControl = UISegmentedControl(items: ["System", "Light", "Dark"])
     private let testField = UITextView()
+    private let placeholderLabel = UILabel()
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "کوردیی سۆرانی"
+        title = "KurdKey"
         view.backgroundColor = .systemGroupedBackground
+
+        let tap = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
+        tap.cancelsTouchesInView = false
+        view.addGestureRecognizer(tap)
 
         setupUI()
         loadPreferences()
+    }
+
+    @objc private func dismissKeyboard() {
+        view.endEditing(true)
     }
 
     private func loadPreferences() {
@@ -23,6 +33,7 @@ final class ViewController: UIViewController {
         autocorrectSwitch.isOn = defaults.object(forKey: "autocorrectEnabled") as? Bool ?? true
         hapticSwitch.isOn = defaults.object(forKey: "hapticEnabled") as? Bool ?? true
         numberRowSwitch.isOn = defaults.object(forKey: "numberRowEnabled") as? Bool ?? false
+        themeControl.selectedSegmentIndex = defaults.object(forKey: "keyboardTheme") as? Int ?? 0
     }
 
     @objc private func preferenceChanged() {
@@ -30,6 +41,7 @@ final class ViewController: UIViewController {
         defaults.set(autocorrectSwitch.isOn, forKey: "autocorrectEnabled")
         defaults.set(hapticSwitch.isOn, forKey: "hapticEnabled")
         defaults.set(numberRowSwitch.isOn, forKey: "numberRowEnabled")
+        defaults.set(themeControl.selectedSegmentIndex, forKey: "keyboardTheme")
         defaults.synchronize()
     }
 
@@ -41,7 +53,7 @@ final class ViewController: UIViewController {
 
         let stack = UIStackView()
         stack.axis = .vertical
-        stack.spacing = 16
+        stack.spacing = 18
         stack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(stack)
 
@@ -51,80 +63,185 @@ final class ViewController: UIViewController {
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
-            stack.topAnchor.constraint(equalTo: scrollView.topAnchor, constant: 16),
+            stack.topAnchor.constraint(equalTo: scrollView.topAnchor, constant: 12),
             stack.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor, constant: 16),
             stack.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor, constant: -16),
-            stack.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: -24),
+            stack.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: -28),
             stack.widthAnchor.constraint(equalTo: scrollView.widthAnchor, constant: -32)
         ])
 
-        // Setup Card
-        let setupCard = makeCard()
-        let setupTitle = UILabel()
-        setupTitle.text = "Enable Sorani Kurdish Keyboard"
-        setupTitle.font = .preferredFont(forTextStyle: .headline)
+        // 1. Hero Header Card
+        let heroCard = makeCard()
+        let iconView = UIImageView()
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        iconView.layer.cornerRadius = 15
+        iconView.clipsToBounds = true
+        iconView.contentMode = .scaleAspectFill
+        iconView.backgroundColor = UIColor(red: 0.08, green: 0.14, blue: 0.25, alpha: 1.0)
+        if let appIcon = UIImage(named: "AppIcon60x60") ?? UIImage(named: "AppIcon") {
+            iconView.image = appIcon
+        } else {
+            let cfg = UIImage.SymbolConfiguration(pointSize: 28, weight: .semibold)
+            iconView.image = UIImage(systemName: "keyboard", withConfiguration: cfg)
+            iconView.tintColor = .white
+            iconView.contentMode = .center
+        }
+        iconView.widthAnchor.constraint(equalToConstant: 60).isActive = true
+        iconView.heightAnchor.constraint(equalToConstant: 60).isActive = true
 
-        let setupBody = UILabel()
-        setupBody.numberOfLines = 0
-        setupBody.font = .preferredFont(forTextStyle: .subheadline)
-        setupBody.textColor = .secondaryLabel
-        setupBody.text = """
-        1. Open iPhone Settings → General → Keyboard → Keyboards
-        2. Tap Add New Keyboard… and choose Sorani Keyboard
-        3. Tap Sorani Keyboard in the list and enable Allow Full Access for native key click sounds and saved settings
-        4. Tap the Globe icon on your keyboard to switch to کوردی
-        """
+        let heroTitle = UILabel()
+        heroTitle.text = "KurdKey — کوردیی سۆرانی"
+        heroTitle.font = .systemFont(ofSize: 20, weight: .bold)
+
+        let heroSub = UILabel()
+        heroSub.text = "Authentic iOS Sorani Kurdish Keyboard"
+        heroSub.font = .preferredFont(forTextStyle: .subheadline)
+        heroSub.textColor = .secondaryLabel
+
+        let heroTextStack = UIStackView(arrangedSubviews: [heroTitle, heroSub])
+        heroTextStack.axis = .vertical
+        heroTextStack.spacing = 3
+
+        let heroRow = UIStackView(arrangedSubviews: [iconView, heroTextStack])
+        heroRow.axis = .horizontal
+        heroRow.alignment = .center
+        heroRow.spacing = 14
+        embed(heroRow, in: heroCard)
+        stack.addArrangedSubview(heroCard)
+
+        // 2. Setup Card
+        stack.addArrangedSubview(makeSectionHeader("SETUP"))
+        let setupCard = makeCard()
+        let setupSteps = UIStackView(arrangedSubviews: [
+            makeStepRow(number: "1", text: "Go to Settings → General → Keyboard → Keyboards"),
+            makeStepRow(number: "2", text: "Tap Add New Keyboard… and choose کوردیی سۆرانی • KurdKey"),
+            makeStepRow(number: "3", text: "Tap it in the list and turn ON Allow Full Access for Apple click sounds & saved settings")
+        ])
+        setupSteps.axis = .vertical
+        setupSteps.spacing = 10
 
         let settingsBtn = UIButton(type: .system)
-        settingsBtn.setTitle("Open Keyboard Settings", for: .normal)
-        settingsBtn.titleLabel?.font = .preferredFont(forTextStyle: .headline)
-        settingsBtn.backgroundColor = .systemBlue
-        settingsBtn.setTitleColor(.white, for: .normal)
-        settingsBtn.layer.cornerRadius = 10
-        settingsBtn.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        var config = UIButton.Configuration.filled()
+        config.title = "Open Keyboard Settings"
+        config.image = UIImage(systemName: "gearshape.fill")
+        config.imagePadding = 8
+        config.cornerStyle = .medium
+        settingsBtn.configuration = config
+        settingsBtn.heightAnchor.constraint(equalToConstant: 46).isActive = true
         settingsBtn.addTarget(self, action: #selector(openSettings), for: .touchUpInside)
 
-        let setupStack = UIStackView(arrangedSubviews: [setupTitle, setupBody, settingsBtn])
+        let setupStack = UIStackView(arrangedSubviews: [setupSteps, settingsBtn])
         setupStack.axis = .vertical
-        setupStack.spacing = 10
+        setupStack.spacing = 14
         embed(setupStack, in: setupCard)
         stack.addArrangedSubview(setupCard)
 
-        // Settings Card
+        // 3. Preferences Card
+        stack.addArrangedSubview(makeSectionHeader("PREFERENCES"))
         let prefsCard = makeCard()
+        themeControl.addTarget(self, action: #selector(preferenceChanged), for: .valueChanged)
+
+        let themeTitle = UILabel()
+        themeTitle.text = "Keyboard Appearance"
+        themeTitle.font = .preferredFont(forTextStyle: .body)
+
+        let themeIcon = makeIconBadge(symbol: "circle.lefthalf.filled", color: .systemIndigo)
+        let themeHeader = UIStackView(arrangedSubviews: [themeIcon, themeTitle])
+        themeHeader.axis = .horizontal
+        themeHeader.alignment = .center
+        themeHeader.spacing = 12
+
+        let themeStack = UIStackView(arrangedSubviews: [themeHeader, themeControl])
+        themeStack.axis = .vertical
+        themeStack.spacing = 10
+
         let prefsStack = UIStackView(arrangedSubviews: [
-            makeToggleRow(title: "Apple Key Click Sounds", subtitle: "Native iOS key press & delete clicks", toggle: soundSwitch),
+            makeToggleRow(
+                symbol: "speaker.wave.2.fill",
+                color: .systemBlue,
+                title: "Apple Key Click Sounds",
+                subtitle: "Native iOS pop/click audio on every key",
+                toggle: soundSwitch
+            ),
             makeDivider(),
-            makeToggleRow(title: "Auto-Correction & Suggestions", subtitle: "Sorani Kurdish word predictions", toggle: autocorrectSwitch),
+            makeToggleRow(
+                symbol: "text.badge.checkmark",
+                color: .systemGreen,
+                title: "Auto-Correction & Suggestions",
+                subtitle: "Show prediction bar and auto-correct on space",
+                toggle: autocorrectSwitch
+            ),
             makeDivider(),
-            makeToggleRow(title: "Haptic Feedback", subtitle: "Subtle vibration on key tap", toggle: hapticSwitch),
+            makeToggleRow(
+                symbol: "hand.tap.fill",
+                color: .systemOrange,
+                title: "Haptic Feedback",
+                subtitle: "Subtle iOS tap vibration on key press",
+                toggle: hapticSwitch
+            ),
             makeDivider(),
-            makeToggleRow(title: "Number Row", subtitle: "Show digits above the top row", toggle: numberRowSwitch)
+            makeToggleRow(
+                symbol: "123.rectangle.fill",
+                color: .systemPurple,
+                title: "Number Row",
+                subtitle: "Show Kurdish digits above the top row",
+                toggle: numberRowSwitch
+            ),
+            makeDivider(),
+            themeStack
         ])
         prefsStack.axis = .vertical
-        prefsStack.spacing = 10
+        prefsStack.spacing = 12
         embed(prefsStack, in: prefsCard)
         stack.addArrangedSubview(prefsCard)
 
-        // Test Area Card
+        // 4. Test Area Card
+        stack.addArrangedSubview(makeSectionHeader("TEST KEYBOARD"))
         let testCard = makeCard()
-        let testLabel = UILabel()
-        testLabel.text = "Test Keyboard Here"
-        testLabel.font = .preferredFont(forTextStyle: .headline)
 
-        testField.font = .systemFont(ofSize: 18)
+        let clearBtn = UIButton(type: .system)
+        clearBtn.setTitle("Clear", for: .normal)
+        clearBtn.titleLabel?.font = .preferredFont(forTextStyle: .subheadline)
+        clearBtn.addTarget(self, action: #selector(clearTestField), for: .touchUpInside)
+
+        let testHeaderLbl = UILabel()
+        testHeaderLbl.text = "Tap below & switch to KurdKey"
+        testHeaderLbl.font = .preferredFont(forTextStyle: .subheadline)
+        testHeaderLbl.textColor = .secondaryLabel
+
+        let testHeader = UIStackView(arrangedSubviews: [testHeaderLbl, clearBtn])
+        testHeader.axis = .horizontal
+        testHeader.distribution = .equalSpacing
+
+        testField.font = .systemFont(ofSize: 19)
         testField.textAlignment = .right
         testField.semanticContentAttribute = .forceRightToLeft
         testField.backgroundColor = .tertiarySystemGroupedBackground
         testField.layer.cornerRadius = 10
-        testField.textContainerInset = UIEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
+        testField.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
         testField.heightAnchor.constraint(equalToConstant: 120).isActive = true
+        testField.delegate = self
 
-        let testStack = UIStackView(arrangedSubviews: [testLabel, testField])
+        placeholderLabel.text = "لێرە بنووسە..."
+        placeholderLabel.font = .systemFont(ofSize: 18)
+        placeholderLabel.textColor = .tertiaryLabel
+        placeholderLabel.translatesAutoresizingMaskIntoConstraints = false
+        testField.addSubview(placeholderLabel)
+        NSLayoutConstraint.activate([
+            placeholderLabel.topAnchor.constraint(equalTo: testField.topAnchor, constant: 12),
+            placeholderLabel.trailingAnchor.constraint(equalTo: testField.trailingAnchor, constant: -16)
+        ])
+
+        let testStack = UIStackView(arrangedSubviews: [testHeader, testField])
         testStack.axis = .vertical
         testStack.spacing = 8
         embed(testStack, in: testCard)
         stack.addArrangedSubview(testCard)
+    }
+
+    @objc private func clearTestField() {
+        testField.text = ""
+        placeholderLabel.isHidden = false
     }
 
     @objc private func openSettings() {
@@ -133,10 +250,18 @@ final class ViewController: UIViewController {
         }
     }
 
+    private func makeSectionHeader(_ text: String) -> UILabel {
+        let lbl = UILabel()
+        lbl.text = "  \(text)"
+        lbl.font = .systemFont(ofSize: 12, weight: .semibold)
+        lbl.textColor = .secondaryLabel
+        return lbl
+    }
+
     private func makeCard() -> UIView {
         let v = UIView()
         v.backgroundColor = .secondarySystemGroupedBackground
-        v.layer.cornerRadius = 14
+        v.layer.cornerRadius = 16
         return v
     }
 
@@ -151,8 +276,55 @@ final class ViewController: UIViewController {
         ])
     }
 
-    private func makeToggleRow(title: String, subtitle: String, toggle: UISwitch) -> UIView {
+    private func makeStepRow(number: String, text: String) -> UIView {
+        let badge = UILabel()
+        badge.text = number
+        badge.font = .systemFont(ofSize: 13, weight: .bold)
+        badge.textColor = .white
+        badge.textAlignment = .center
+        badge.backgroundColor = .systemBlue
+        badge.layer.cornerRadius = 11
+        badge.clipsToBounds = true
+        badge.widthAnchor.constraint(equalToConstant: 22).isActive = true
+        badge.heightAnchor.constraint(equalToConstant: 22).isActive = true
+
+        let lbl = UILabel()
+        lbl.text = text
+        lbl.numberOfLines = 0
+        lbl.font = .preferredFont(forTextStyle: .subheadline)
+
+        let row = UIStackView(arrangedSubviews: [badge, lbl])
+        row.axis = .horizontal
+        row.alignment = .top
+        row.spacing = 10
+        return row
+    }
+
+    private func makeIconBadge(symbol: String, color: UIColor) -> UIView {
+        let box = UIView()
+        box.backgroundColor = color
+        box.layer.cornerRadius = 7
+        box.widthAnchor.constraint(equalToConstant: 30).isActive = true
+        box.heightAnchor.constraint(equalToConstant: 30).isActive = true
+
+        let img = UIImageView(image: UIImage(systemName: symbol))
+        img.tintColor = .white
+        img.contentMode = .scaleAspectFit
+        img.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(img)
+        NSLayoutConstraint.activate([
+            img.centerXAnchor.constraint(equalTo: box.centerXAnchor),
+            img.centerYAnchor.constraint(equalTo: box.centerYAnchor),
+            img.widthAnchor.constraint(equalToConstant: 18),
+            img.heightAnchor.constraint(equalToConstant: 18)
+        ])
+        return box
+    }
+
+    private func makeToggleRow(symbol: String, color: UIColor, title: String, subtitle: String, toggle: UISwitch) -> UIView {
         toggle.addTarget(self, action: #selector(preferenceChanged), for: .valueChanged)
+
+        let icon = makeIconBadge(symbol: symbol, color: color)
 
         let titleLbl = UILabel()
         titleLbl.text = title
@@ -162,12 +334,13 @@ final class ViewController: UIViewController {
         subLbl.text = subtitle
         subLbl.font = .preferredFont(forTextStyle: .caption1)
         subLbl.textColor = .secondaryLabel
+        subLbl.numberOfLines = 0
 
         let textStack = UIStackView(arrangedSubviews: [titleLbl, subLbl])
         textStack.axis = .vertical
         textStack.spacing = 2
 
-        let row = UIStackView(arrangedSubviews: [textStack, toggle])
+        let row = UIStackView(arrangedSubviews: [icon, textStack, toggle])
         row.axis = .horizontal
         row.alignment = .center
         row.spacing = 12
@@ -179,5 +352,11 @@ final class ViewController: UIViewController {
         d.backgroundColor = .separator
         d.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
         return d
+    }
+}
+
+extension ViewController: UITextViewDelegate {
+    func textViewDidChange(_ textView: UITextView) {
+        placeholderLabel.isHidden = !textView.text.isEmpty
     }
 }
