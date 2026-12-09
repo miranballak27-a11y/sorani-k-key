@@ -28,6 +28,8 @@ targets:
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: "AppIcon"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: SoraniKeyboard/Info.plist
     dependencies:
       - target: SoraniKeyboardExtension
         embed: true
@@ -48,3 +50,5 @@ targets:
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: SoraniKeyboardExtension/Info.plist

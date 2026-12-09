@@ -32,9 +32,12 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             clean build
 
-      - name: Package IPA
+      - name: Verify extension Info.plist and Package IPA
         run: |
           APP_PATH=$(find build/Build/Products/Release-iphoneos -name "*.app" -maxdepth 1 | head -n 1)
+          EXT_PLIST="$APP_PATH/PlugIns/SoraniKeyboardExtension.appex/Info.plist"
+          plutil -p "$EXT_PLIST"
+          /usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$EXT_PLIST"
           mkdir -p Payload
           cp -r "$APP_PATH" Payload/
           zip -r -9 SoraniKurdishKeyboard.ipa Payload
