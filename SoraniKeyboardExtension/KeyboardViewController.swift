@@ -1,5 +1,4 @@
 import UIKit
-import AudioToolbox
 
 final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedback {
 
@@ -11,6 +10,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         case shiftedLetters
         case numbers
         case symbols
+        case emoji
     }
 
     private let defaults = UserDefaults(suiteName: "group.com.sorani.keyboard") ?? .standard
@@ -19,7 +19,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private var showNumberRow: Bool { defaults.object(forKey: "numberRowEnabled") as? Bool ?? false }
     private var soundEnabled: Bool { defaults.object(forKey: "soundEnabled") as? Bool ?? true }
     private var autocorrectEnabled: Bool { defaults.object(forKey: "autocorrectEnabled") as? Bool ?? true }
-    private var hapticEnabled: Bool { defaults.object(forKey: "hapticEnabled") as? Bool ?? false }
+    private var hapticEnabled: Bool { defaults.object(forKey: "hapticEnabled") as? Bool ?? true }
 
     private let mainStack = UIStackView()
     private let suggestionBar = UIStackView()
@@ -28,19 +28,18 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     private var deleteTimer: Timer?
     private var keyPreviewView: UIView?
-    private var keyPreviewLabel: UILabel?
     private var alternatesPopup: UIView?
     private var activeAlternateButtons: [UIButton] = []
 
     private let lightFeedback = UIImpactFeedbackGenerator(style: .light)
 
-    // Sorani Kurdish key rows
+    // Exact Sorani Kurdish layout matching reference
     private let row1Letters = ["ق", "و", "ە", "ر", "ت", "ی", "ئ", "ح", "ۆ", "پ"]
-    private let row2Letters = ["ا", "س", "د", "ف", "گ", "ه", "ژ", "ک", "ل"]
+    private let row2Letters = ["ا", "س", "د", "ف", "گ", "ھ", "ژ", "ک", "ل"]
     private let row3Letters = ["ز", "خ", "ج", "ڤ", "ب", "ن", "م"]
 
     private let row1Shifted = ["ض", "وو", "ئ", "ڕ", "ط", "ێ", "ء", "ع", "ۆ", "ڤ"]
-    private let row2Shifted = ["آ", "ش", "ذ", "غ", "گ", "ھ", "ژ", "ک", "ڵ"]
+    private let row2Shifted = ["آ", "ش", "ذ", "غ", "گ", "ه", "ژ", "ک", "ڵ"]
     private let row3Shifted = ["ز", "خ", "چ", "ث", "پ", "ن", "ئ"]
 
     private let numbersRow = ["١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩", "٠"]
@@ -52,11 +51,19 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private let symbolsPageRow2 = ["_", "\\", "|", "~", "<", ">", "€", "£", "¥", "•"]
     private let symbolsPageRow3 = [".", "،", "؟", "!", "'"]
 
+    private let commonEmojis = [
+        "😂", "❤️", "😍", "🔥", "👍", "😭", "🙏", "😊", "🥰", "😘",
+        "🤣", "✨", "💯", "👏", "😎", "🥳", "🤔", "😢", "😡", "💔",
+        "🌹", "☀️", "🌙", "⭐", "🎉", "🎂", "☕", "🍵", "🇮🇶", "👑",
+        "👀", "💪", "🤝", "✌️", "👌", "🙌", "🫶", "🤍", "🖤", "💚"
+    ]
+
     private let longPressAlternates: [String: [String]] = [
         "ر": ["ڕ", "ر"],
         "و": ["ۆ", "وو", "و"],
         "ی": ["ێ", "ی", "ئ"],
         "ل": ["ڵ", "ل"],
+        "ھ": ["ه", "ە", "ھ"],
         "ه": ["ھ", "ە", "ه"],
         "ج": ["چ", "ج"],
         "س": ["ش", "س"],
@@ -72,6 +79,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        lightFeedback.prepare()
         setupContainer()
         rebuildKeyboard()
         updateSuggestions()
@@ -79,6 +87,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        lightFeedback.prepare()
         rebuildKeyboard()
         updateSuggestions()
     }
@@ -93,6 +102,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
         updateSuggestions()
+        updateReturnKeyAppearance()
     }
 
     // MARK: - Apple System Colors
@@ -106,16 +116,16 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     private var letterKeyColor: UIColor {
-        isDark ? UIColor(red: 0.35, green: 0.35, blue: 0.37, alpha: 1.0) : .white
+        isDark ? UIColor(red: 0.27, green: 0.27, blue: 0.29, alpha: 1.0) : .white
     }
 
     private var specialKeyColor: UIColor {
-        isDark ? UIColor(red: 0.22, green: 0.22, blue: 0.24, alpha: 1.0)
+        isDark ? UIColor(red: 0.18, green: 0.18, blue: 0.20, alpha: 1.0)
                : UIColor(red: 0.67, green: 0.69, blue: 0.74, alpha: 1.0)
     }
 
     private var keyShadowColor: UIColor {
-        isDark ? UIColor(white: 0.0, alpha: 0.55)
+        isDark ? UIColor(white: 0.0, alpha: 0.65)
                : UIColor(red: 0.53, green: 0.55, blue: 0.59, alpha: 1.0)
     }
 
@@ -123,33 +133,62 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         isDark ? .white : .black
     }
 
+    private var dividerColor: UIColor {
+        isDark ? UIColor(white: 1.0, alpha: 0.16) : UIColor(white: 0.0, alpha: 0.15)
+    }
+
+    private var returnKeyTitle: String {
+        switch textDocumentProxy.returnKeyType {
+        case .send: return "send"
+        case .search: return "search"
+        case .go: return "go"
+        case .done: return "done"
+        case .next: return "next"
+        default: return "return"
+        }
+    }
+
     // MARK: - Layout Setup
     private func setupContainer() {
         view.backgroundColor = keyboardBackgroundColor
 
         mainStack.axis = .vertical
-        mainStack.spacing = 6
+        mainStack.spacing = 8
         mainStack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(mainStack)
 
         suggestionBar.axis = .horizontal
-        suggestionBar.distribution = .fillEqually
-        suggestionBar.spacing = 6
+        suggestionBar.alignment = .center
+        suggestionBar.spacing = 0
         suggestionBar.heightAnchor.constraint(equalToConstant: 36).isActive = true
 
         for i in 0..<3 {
             let btn = UIButton(type: .system)
             btn.tag = i
             btn.titleLabel?.font = .systemFont(ofSize: 16, weight: .regular)
-            btn.layer.cornerRadius = 6
+            btn.backgroundColor = .clear
             btn.addTarget(self, action: #selector(suggestionTapped(_:)), for: .touchUpInside)
             suggestionButtons.append(btn)
             suggestionBar.addArrangedSubview(btn)
+
+            if i < 2 {
+                let div = UIView()
+                div.backgroundColor = dividerColor
+                div.translatesAutoresizingMaskIntoConstraints = false
+                div.widthAnchor.constraint(equalToConstant: 0.75).isActive = true
+                div.heightAnchor.constraint(equalToConstant: 18).isActive = true
+                suggestionBar.addArrangedSubview(div)
+            }
+        }
+
+        if suggestionButtons.count == 3 {
+            suggestionButtons[1].widthAnchor.constraint(equalTo: suggestionButtons[0].widthAnchor).isActive = true
+            suggestionButtons[2].widthAnchor.constraint(equalTo: suggestionButtons[0].widthAnchor).isActive = true
         }
 
         rowsStack.axis = .vertical
-        rowsStack.spacing = 9
-        rowsStack.distribution = .fillEqually
+        rowsStack.spacing = 10
+        rowsStack.distribution = .fill
 
         mainStack.addArrangedSubview(suggestionBar)
         mainStack.addArrangedSubview(rowsStack)
@@ -158,7 +197,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             mainStack.topAnchor.constraint(equalTo: view.topAnchor, constant: 6),
             mainStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
             mainStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -4),
-            mainStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -4)
+            mainStack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -6)
         ])
     }
 
@@ -166,10 +205,13 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         view.backgroundColor = keyboardBackgroundColor
         rowsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
 
-        suggestionBar.isHidden = !autocorrectEnabled
+        suggestionBar.isHidden = !autocorrectEnabled || currentPage == .emoji
         for btn in suggestionButtons {
             btn.setTitleColor(keyTextColor, for: .normal)
-            btn.backgroundColor = isDark ? UIColor(white: 0.18, alpha: 1.0) : UIColor(white: 0.92, alpha: 0.6)
+            btn.backgroundColor = .clear
+        }
+        for sub in suggestionBar.arrangedSubviews where !(sub is UIButton) {
+            sub.backgroundColor = dividerColor
         }
 
         if showNumberRow && (currentPage == .letters || currentPage == .shiftedLetters) {
@@ -179,13 +221,13 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         switch currentPage {
         case .letters:
             rowsStack.addArrangedSubview(makeKeyRow(row1Letters))
-            rowsStack.addArrangedSubview(makePaddedRow(row2Letters, sidePadding: 14))
+            rowsStack.addArrangedSubview(makePaddedRow(row2Letters, sidePadding: 15))
             rowsStack.addArrangedSubview(makeRow3(letters: row3Letters, shiftActive: false))
             rowsStack.addArrangedSubview(makeBottomRow(modeLabel: "١٢٣"))
 
         case .shiftedLetters:
             rowsStack.addArrangedSubview(makeKeyRow(row1Shifted))
-            rowsStack.addArrangedSubview(makePaddedRow(row2Shifted, sidePadding: 14))
+            rowsStack.addArrangedSubview(makePaddedRow(row2Shifted, sidePadding: 15))
             rowsStack.addArrangedSubview(makeRow3(letters: row3Shifted, shiftActive: true))
             rowsStack.addArrangedSubview(makeBottomRow(modeLabel: "١٢٣"))
 
@@ -200,13 +242,24 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             rowsStack.addArrangedSubview(makeKeyRow(symbolsPageRow2))
             rowsStack.addArrangedSubview(makeSymbolRow3(symbols: symbolsPageRow3, altLabel: "١٢٣"))
             rowsStack.addArrangedSubview(makeBottomRow(modeLabel: "کوردی"))
+
+        case .emoji:
+            rowsStack.addArrangedSubview(makeEmojiPanel())
+            rowsStack.addArrangedSubview(makeBottomRow(modeLabel: "کوردی"))
         }
     }
 
-    private func makeKeyRow(_ titles: [String], height: CGFloat = 43) -> UIView {
+    private func updateReturnKeyAppearance() {
+        // Re-evaluates return key label when switching fields
+        if currentPage != .emoji {
+            rebuildKeyboard()
+        }
+    }
+
+    private func makeKeyRow(_ titles: [String], height: CGFloat = 44) -> UIView {
         let row = UIStackView()
         row.axis = .horizontal
-        row.spacing = 5
+        row.spacing = 6
         row.distribution = .fillEqually
         row.heightAnchor.constraint(equalToConstant: height).isActive = true
         for t in titles {
@@ -232,27 +285,27 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private func makeRow3(letters: [String], shiftActive: Bool) -> UIView {
         let row = UIStackView()
         row.axis = .horizontal
-        row.spacing = 5
-        row.heightAnchor.constraint(equalToConstant: 43).isActive = true
+        row.spacing = 6
+        row.heightAnchor.constraint(equalToConstant: 44).isActive = true
 
         let shiftBtn = makeSpecialKey(
             symbolName: shiftActive ? "shift.fill" : "shift",
             title: nil,
             isActive: shiftActive
         )
-        shiftBtn.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        shiftBtn.widthAnchor.constraint(equalToConstant: 46).isActive = true
         shiftBtn.addTarget(self, action: #selector(shiftTapped), for: .touchUpInside)
 
         let centerStack = UIStackView()
         centerStack.axis = .horizontal
-        centerStack.spacing = 5
+        centerStack.spacing = 6
         centerStack.distribution = .fillEqually
         for l in letters {
             centerStack.addArrangedSubview(makeCharacterKey(l))
         }
 
         let deleteBtn = makeSpecialKey(symbolName: "delete.left", title: nil)
-        deleteBtn.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        deleteBtn.widthAnchor.constraint(equalToConstant: 46).isActive = true
         deleteBtn.addTarget(self, action: #selector(deleteTouchDown), for: .touchDown)
         deleteBtn.addTarget(self, action: #selector(deleteTouchUp), for: [.touchUpInside, .touchUpOutside, .touchCancel])
 
@@ -265,8 +318,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private func makeSymbolRow3(symbols: [String], altLabel: String) -> UIView {
         let row = UIStackView()
         row.axis = .horizontal
-        row.spacing = 5
-        row.heightAnchor.constraint(equalToConstant: 43).isActive = true
+        row.spacing = 6
+        row.heightAnchor.constraint(equalToConstant: 44).isActive = true
 
         let altBtn = makeSpecialKey(symbolName: nil, title: altLabel)
         altBtn.widthAnchor.constraint(equalToConstant: 52).isActive = true
@@ -274,7 +327,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
         let centerStack = UIStackView()
         centerStack.axis = .horizontal
-        centerStack.spacing = 5
+        centerStack.spacing = 6
         centerStack.distribution = .fillEqually
         for s in symbols {
             centerStack.addArrangedSubview(makeCharacterKey(s))
@@ -294,41 +347,60 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private func makeBottomRow(modeLabel: String) -> UIView {
         let row = UIStackView()
         row.axis = .horizontal
-        row.spacing = 5
-        row.heightAnchor.constraint(equalToConstant: 43).isActive = true
+        row.spacing = 6
+        row.heightAnchor.constraint(equalToConstant: 44).isActive = true
 
         let modeBtn = makeSpecialKey(symbolName: nil, title: modeLabel)
-        modeBtn.widthAnchor.constraint(equalToConstant: 58).isActive = true
+        modeBtn.widthAnchor.constraint(equalToConstant: 48).isActive = true
         modeBtn.addTarget(self, action: #selector(modeTapped), for: .touchUpInside)
 
-        let globeBtn = makeSpecialKey(symbolName: "globe", title: nil)
-        globeBtn.widthAnchor.constraint(equalToConstant: 42).isActive = true
-        globeBtn.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
+        let emojiBtn = makeSpecialKey(symbolName: "face.smiling", title: nil, isActive: currentPage == .emoji)
+        emojiBtn.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        emojiBtn.addTarget(self, action: #selector(emojiModeTapped), for: .touchUpInside)
 
         let spaceBtn = UIButton(type: .custom)
         styleKeyButton(spaceBtn, background: letterKeyColor)
-        spaceBtn.setTitle("کوردیی سۆرانی", for: .normal)
-        spaceBtn.setTitleColor(keyTextColor.withAlphaComponent(0.75), for: .normal)
-        spaceBtn.titleLabel?.font = .systemFont(ofSize: 15, weight: .regular)
+        spaceBtn.setTitle("بۆشایی", for: .normal)
+        spaceBtn.setTitleColor(keyTextColor, for: .normal)
+        spaceBtn.titleLabel?.font = .systemFont(ofSize: 16, weight: .regular)
         spaceBtn.addTarget(self, action: #selector(spaceTapped), for: .touchUpInside)
 
-        let commaBtn = makeCharacterKey("،")
-        commaBtn.widthAnchor.constraint(equalToConstant: 36).isActive = true
-
-        let returnBtn = makeSpecialKey(symbolName: nil, title: "گەڕان")
-        returnBtn.backgroundColor = .systemBlue
-        returnBtn.setTitleColor(.white, for: .normal)
-        returnBtn.widthAnchor.constraint(equalToConstant: 68).isActive = true
+        let returnBtn = makeSpecialKey(symbolName: nil, title: returnKeyTitle)
+        returnBtn.widthAnchor.constraint(equalToConstant: 82).isActive = true
         returnBtn.addTarget(self, action: #selector(returnTapped), for: .touchUpInside)
 
         row.addArrangedSubview(modeBtn)
-        if needsInputModeSwitchKey {
-            row.addArrangedSubview(globeBtn)
-        }
+        row.addArrangedSubview(emojiBtn)
         row.addArrangedSubview(spaceBtn)
-        row.addArrangedSubview(commaBtn)
         row.addArrangedSubview(returnBtn)
         return row
+    }
+
+    private func makeEmojiPanel() -> UIView {
+        let container = UIStackView()
+        container.axis = .vertical
+        container.spacing = 8
+        container.distribution = .fillEqually
+        container.heightAnchor.constraint(equalToConstant: 152).isActive = true
+
+        let perRow = 10
+        for rowIndex in 0..<4 {
+            let start = rowIndex * perRow
+            let end = min(start + perRow, commonEmojis.count)
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = 4
+            row.distribution = .fillEqually
+            for emoji in commonEmojis[start..<end] {
+                let btn = UIButton(type: .custom)
+                btn.setTitle(emoji, for: .normal)
+                btn.titleLabel?.font = .systemFont(ofSize: 26)
+                btn.addTarget(self, action: #selector(emojiTapped(_:)), for: .touchUpInside)
+                row.addArrangedSubview(btn)
+            }
+            container.addArrangedSubview(row)
+        }
+        return container
     }
 
     private func makeCharacterKey(_ title: String) -> UIButton {
@@ -336,7 +408,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         styleKeyButton(btn, background: letterKeyColor)
         btn.setTitle(title, for: .normal)
         btn.setTitleColor(keyTextColor, for: .normal)
-        btn.titleLabel?.font = .systemFont(ofSize: 21, weight: .regular)
+        btn.titleLabel?.font = .systemFont(ofSize: 22, weight: .regular)
         btn.addTarget(self, action: #selector(keyTouchDown(_:)), for: .touchDown)
         btn.addTarget(self, action: #selector(keyTouchUp(_:)), for: .touchUpInside)
         btn.addTarget(self, action: #selector(keyCancelled(_:)), for: [.touchUpOutside, .touchCancel])
@@ -354,21 +426,21 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         let bg = isActive ? letterKeyColor : specialKeyColor
         styleKeyButton(btn, background: bg)
         if let symbolName = symbolName {
-            let config = UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)
+            let config = UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)
             btn.setImage(UIImage(systemName: symbolName, withConfiguration: config), for: .normal)
             btn.tintColor = keyTextColor
         }
         if let title = title {
             btn.setTitle(title, for: .normal)
             btn.setTitleColor(keyTextColor, for: .normal)
-            btn.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
+            btn.titleLabel?.font = .systemFont(ofSize: 16, weight: .regular)
         }
         return btn
     }
 
     private func styleKeyButton(_ btn: UIButton, background: UIColor) {
         btn.backgroundColor = background
-        btn.layer.cornerRadius = 5
+        btn.layer.cornerRadius = 8.5
         btn.layer.shadowColor = keyShadowColor.cgColor
         btn.layer.shadowOffset = CGSize(width: 0, height: 1)
         btn.layer.shadowOpacity = 1.0
@@ -381,7 +453,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             UIDevice.current.playInputClick()
         }
         if hapticEnabled {
-            lightFeedback.impactOccurred()
+            lightFeedback.impactOccurred(intensity: 0.55)
+            lightFeedback.prepare()
         }
     }
 
@@ -404,6 +477,12 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     @objc private func keyCancelled(_ sender: UIButton) {
         hideKeyPreview()
+    }
+
+    @objc private func emojiTapped(_ sender: UIButton) {
+        playAppleKeyClick()
+        guard let emoji = sender.title(for: .normal) else { return }
+        textDocumentProxy.insertText(emoji)
     }
 
     @objc private func keyLongPressed(_ gesture: UILongPressGestureRecognizer) {
@@ -447,6 +526,12 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     @objc private func modeTapped() {
         playAppleKeyClick()
         currentPage = (currentPage == .letters || currentPage == .shiftedLetters) ? .numbers : .letters
+        rebuildKeyboard()
+    }
+
+    @objc private func emojiModeTapped() {
+        playAppleKeyClick()
+        currentPage = (currentPage == .emoji) ? .letters : .emoji
         rebuildKeyboard()
     }
 
@@ -533,7 +618,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private func updateSuggestions() {
         guard autocorrectEnabled else { return }
         let word = currentWordBeforeCursor() ?? ""
-        let list = SoraniAutocorrect.shared.suggestions(for: word, limit: 3)
+        let list = word.isEmpty ? ["بە", "لە", "کە"] : SoraniAutocorrect.shared.suggestions(for: word, limit: 3)
         for i in 0..<suggestionButtons.count {
             let title = i < list.count ? list[i] : ""
             suggestionButtons[i].setTitle(title, for: .normal)
@@ -556,7 +641,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             height: previewH
         ))
         preview.backgroundColor = letterKeyColor
-        preview.layer.cornerRadius = 8
+        preview.layer.cornerRadius = 10
         preview.layer.shadowColor = UIColor.black.cgColor
         preview.layer.shadowOpacity = 0.25
         preview.layer.shadowOffset = CGSize(width: 0, height: 2)
@@ -571,13 +656,11 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
         view.addSubview(preview)
         keyPreviewView = preview
-        keyPreviewLabel = lbl
     }
 
     private func hideKeyPreview() {
         keyPreviewView?.removeFromSuperview()
         keyPreviewView = nil
-        keyPreviewLabel = nil
     }
 
     private func showAlternatesPopup(for button: UIButton, options: [String]) {
@@ -590,7 +673,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         let x = min(max(frameInView.midX - popupW / 2, 4), view.bounds.width - popupW - 4)
         let popup = UIView(frame: CGRect(x: x, y: frameInView.minY - popupH - 6, width: popupW, height: popupH))
         popup.backgroundColor = letterKeyColor
-        popup.layer.cornerRadius = 8
+        popup.layer.cornerRadius = 10
         popup.layer.shadowColor = UIColor.black.cgColor
         popup.layer.shadowOpacity = 0.3
         popup.layer.shadowOffset = CGSize(width: 0, height: 3)

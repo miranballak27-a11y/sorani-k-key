@@ -21,7 +21,7 @@ final class ViewController: UIViewController {
     private func loadPreferences() {
         soundSwitch.isOn = defaults.object(forKey: "soundEnabled") as? Bool ?? true
         autocorrectSwitch.isOn = defaults.object(forKey: "autocorrectEnabled") as? Bool ?? true
-        hapticSwitch.isOn = defaults.object(forKey: "hapticEnabled") as? Bool ?? false
+        hapticSwitch.isOn = defaults.object(forKey: "hapticEnabled") as? Bool ?? true
         numberRowSwitch.isOn = defaults.object(forKey: "numberRowEnabled") as? Bool ?? false
     }
 
