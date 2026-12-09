@@ -21,6 +21,7 @@ jobs:
 
       - name: Build unsigned iOS app
         run: |
+          set -o pipefail
           xcodebuild \
             -project SoraniKeyboard.xcodeproj \
             -scheme SoraniKeyboard \
@@ -30,7 +31,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            clean build
+            clean build 2>&1 | tee xcodebuild.log || {
+              echo "=== XCODEBUILD ERRORS ==="
+              grep -E "error:|fatal error:" xcodebuild.log | head -n 40
+              exit 1
+            }
 
       - name: Verify extension Info.plist and Package IPA
         run: |
