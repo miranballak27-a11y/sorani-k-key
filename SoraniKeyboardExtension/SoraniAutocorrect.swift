@@ -5,10 +5,10 @@ final class SoraniAutocorrect {
 
     private let dictionary: [String] = [
         // Common pronouns, particles, conjunctions & greetings
-        "سڵاو", "چۆنیت", "باشم", "سوپاس", "بەخێربێیت", "خواحافیز", "ئێستا", "ئەمڕۆ", "سبەی", "دوێنێ",
-        "من", "تۆ", "ئەو", "ئێمە", "ئێوە", "ئەوان", "هی", "بۆ", "لە", "بە", "لەگەڵ", "بەڵام", "چونکە",
-        "یان", "وە", "هەر", "زۆر", "کەم", "باش", "خراپ", "جوان", "نوێ", "کۆن", "گەورە", "بچووک",
-        "بەڵێ", "نەخێر", "تکایە", "ببورە", "کێشە", "نییە", "هەیە", "بوو", "بێت", "دەبێت", "نابێت",
+        "سڵاو", "چۆنیت", "چۆنی", "باشم", "باشە", "سوپاس", "بەخێربێیت", "خواحافیز", "ئێستا", "ئەمڕۆ", "سبەی", "دوێنێ",
+        "من", "تۆ", "ئەو", "ئێمە", "ئێوە", "ئەوان", "هی", "بۆ", "لە", "بە", "لەگەڵ", "بەڵام", "چونکە", "کە",
+        "یان", "وە", "هەر", "زۆر", "کەم", "باش", "خراپ", "جوان", "نوێ", "کۆن", "گەورە", "بچووک", "گیان", "بەڕێز",
+        "بەڵێ", "نەخێر", "تکایە", "ببورە", "کێشە", "نییە", "هەیە", "بوو", "بێت", "دەبێت", "نابێت", "سەرچاو",
         "دەکەم", "دەکەیت", "دەکات", "دەکەین", "دەچم", "دەچێت", "دێم", "دێت", "دەڵێم", "دەڵێت",
         "دەزانم", "نازانم", "دەمەوێت", "نامەوێت", "دەتوانم", "ناتوانم", "هاتم", "چووم", "کردم", "وتم",
         "کورد", "کوردستان", "کوردی", "سۆرانی", "هەولێر", "سلێمانی", "دهۆک", "کەرکوک", "هەڵەبجە",
@@ -20,17 +20,38 @@ final class SoraniAutocorrect {
         "ناو", "ناوت", "ناوم", "چییە", "کێ", "کوێ", "کەی", "چۆن", "بۆچی", "چەند", "کام",
         "هاوڕێ", "دایک", "باوک", "برا", "خوشک", "کوڕ", "کچ", "منداڵ", "خێزان", "خۆشەویست", "خۆشمدەوێیت",
         "دڵ", "چاو", "دەست", "سەر", "ڕێگا", "شار", "گوند", "شاخ", "باران", "بەفر", "خۆر", "مانگەشەو",
-        "پارە", "بازاڕ", "دوکان", "ئۆتۆمبێل", "فڕۆکە", "سەفەر", "پشوو", "جەژن", "نەورۆز", "پیرۆزە",
+        "پارە", "بازاڕ", "دوکان", "ئۆتۆمبێل", "فڕۆکە", "سەفەر", "پشوو", "جەژن", "نەورۆز", "پیرۆزە", "بەخێر",
         "تەندروستی", "نەخۆش", "دکتۆر", "دەرمان", "خەوتن", "خەو", "هەستام", "گەیشتم", "چاوەڕێم",
         "ئامادەم", "تەواو", "ڕاستە", "هەڵەیە", "دڵنیام", "پێموایە", "بەڕاستی", "هەروەها", "لەبەر",
         "دوای", "پێش", "لەناو", "لەسەر", "لەژێر", "بەردەم", "پشت", "تەنیشت", "دوور", "نزیک",
         "یەک", "دوو", "سێ", "چوار", "پێنج", "شەش", "حەوت", "هەشت", "نۆ", "دە", "سەد", "هەزار",
         "شەممە", "یەکشەممە", "دووشەممە", "سێشەممە", "چوارشەممە", "پێنجشەممە", "هەینی",
         "پرسیار", "وەڵام", "بیرۆکە", "زانیاری", "هەواڵ", "بەرنامە", "ئەپ", "کیبۆرد", "تایبەت", "سەرکەوتن",
-        "گەڕان", "نووسین", "خوێندنەوە", "ناردن", "وەرگرتن", "دروستکردن", "گۆڕین", "سڕینەوە", "پاشەکەوت"
+        "گەڕان", "نووسین", "خوێندنەوە", "ناردن", "وەرگرتن", "دروستکردن", "گۆڕین", "سڕینەوە", "پاشەکەوت",
+        "دەستخۆش", "مەمنون", "بەختەوەر", "ئازیز", "خۆشحاڵم", "ئاگاداربە", "هیوادارم", "سەلامەت", "بژیت"
+    ]
+
+    // On-device next-word bigram probabilities
+    private let bigrams: [String: [String]] = [
+        "سڵاو": ["چۆنیت", "هاوڕێ", "گیان"],
+        "چۆنیت": ["باشم", "سوپاس", "ئێستا"],
+        "باشم": ["سوپاس", "تۆ", "بەڕێز"],
+        "زۆر": ["سوپاس", "باشە", "جوانە"],
+        "بەخێربێیت": ["سەرچاو", "گیان", "بۆ"],
+        "هیوادارم": ["باش", "سەرکەوتوو", "تەندروست"],
+        "کێشە": ["نییە", "هەیە", "بوو"],
+        "بەیانی": ["باش", "دێم", "سەعات"],
+        "شەو": ["باش", "شاد", "درەنگ"],
+        "دەست": ["خۆش", "پێ", "بە"],
+        "من": ["باشم", "دێم", "نازانم"],
+        "تۆ": ["چۆنیت", "باشیت", "لەکوێیت"],
+        "لە": ["ماڵەوە", "کار", "هەولێر"],
+        "بۆ": ["من", "تۆ", "ئێمە"],
+        "بە": ["ڕاستی", "دڵنیایی", "خۆشی"]
     ]
 
     private var userWords: [String: Int] = [:]
+    private var userBigrams: [String: [String: Int]] = [:]
 
     func normalize(_ word: String) -> String {
         var out = ""
@@ -39,23 +60,65 @@ final class SoraniAutocorrect {
             case "ي", "ى": out.append("ی")
             case "ك": out.append("ک")
             case "ة": out.append("ە")
-            case "ه": out.append("ه")
             default: out.append(ch)
             }
         }
         return out
     }
 
-    func recordWord(_ word: String) {
+    func polishTextOffline(_ text: String) -> String {
+        let normalized = normalize(text)
+            .replacingOccurrences(of: " ,", with: "،")
+            .replacingOccurrences(of: ",", with: "،")
+            .replacingOccurrences(of: "?", with: "؟")
+        let words = normalized.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        let corrected = words.map { w -> String in
+            bestAutocorrection(for: w) ?? w
+        }
+        return corrected.joined(separator: " ")
+    }
+
+    func recordWord(_ word: String, previousWord: String? = nil) {
         let cleaned = normalize(word.trimmingCharacters(in: .whitespacesAndNewlines))
         guard cleaned.count >= 2 else { return }
         userWords[cleaned, default: 0] += 1
+
+        if let prev = previousWord {
+            let cleanPrev = normalize(prev.trimmingCharacters(in: .whitespacesAndNewlines))
+            if cleanPrev.count >= 2 {
+                var map = userBigrams[cleanPrev] ?? [:]
+                map[cleaned, default: 0] += 1
+                userBigrams[cleanPrev] = map
+            }
+        }
     }
 
-    func suggestions(for prefix: String, limit: Int = 3) -> [String] {
+    func nextWordSuggestions(after previousWord: String?, limit: Int = 3) -> [String] {
+        guard let prev = previousWord else {
+            return ["بە", "لە", "کە"]
+        }
+        let cleanPrev = normalize(prev)
+        var results: [String] = []
+
+        if let learned = userBigrams[cleanPrev] {
+            let sorted = learned.sorted { $0.value > $1.value }.map { $0.key }
+            results.append(contentsOf: sorted)
+        }
+        if let builtIn = bigrams[cleanPrev] {
+            for w in builtIn where !results.contains(w) {
+                results.append(w)
+            }
+        }
+        if results.isEmpty {
+            return ["بە", "لە", "کە"]
+        }
+        return Array(results.prefix(limit))
+    }
+
+    func suggestions(for prefix: String, previousWord: String? = nil, limit: Int = 3) -> [String] {
         let query = normalize(prefix)
         guard !query.isEmpty else {
-            return ["سڵاو", "چۆنیت", "سوپاس"]
+            return nextWordSuggestions(after: previousWord, limit: limit)
         }
 
         var results: [String] = []
@@ -63,7 +126,6 @@ final class SoraniAutocorrect {
             results.append(query)
         }
 
-        // 1. Exact or prefix matches from user-learned words
         let learnedMatches = userWords.keys
             .filter { $0.hasPrefix(query) }
             .sorted { (userWords[$0] ?? 0) > (userWords[$1] ?? 0) }
@@ -72,13 +134,11 @@ final class SoraniAutocorrect {
             if results.count >= limit { return results }
         }
 
-        // 2. Prefix matches from built-in Sorani dictionary
         for w in dictionary where w.hasPrefix(query) && !results.contains(w) {
             results.append(w)
             if results.count >= limit { return results }
         }
 
-        // 3. Edit-distance 1 fuzzy matches for autocorrect
         if query.count >= 3 {
             for w in dictionary where abs(w.count - query.count) <= 1 && !results.contains(w) {
                 if editDistance(query, w) <= 1 {

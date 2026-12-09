@@ -7,6 +7,9 @@ final class ViewController: UIViewController {
     private let autocorrectSwitch = UISwitch()
     private let hapticSwitch = UISwitch()
     private let numberRowSwitch = UISwitch()
+    private let aiSwitch = UISwitch()
+    private let aiProviderControl = UISegmentedControl(items: ["Gemini (Free)", "OpenAI"])
+    private let aiKeyField = UITextField()
     private let themeControl = UISegmentedControl(items: ["System", "Light", "Dark"])
     private let testField = UITextView()
     private let placeholderLabel = UILabel()
@@ -33,6 +36,9 @@ final class ViewController: UIViewController {
         autocorrectSwitch.isOn = defaults.object(forKey: "autocorrectEnabled") as? Bool ?? true
         hapticSwitch.isOn = defaults.object(forKey: "hapticEnabled") as? Bool ?? true
         numberRowSwitch.isOn = defaults.object(forKey: "numberRowEnabled") as? Bool ?? false
+        aiSwitch.isOn = defaults.object(forKey: "aiEnabled") as? Bool ?? true
+        aiProviderControl.selectedSegmentIndex = defaults.object(forKey: "aiProvider") as? Int ?? 0
+        aiKeyField.text = defaults.string(forKey: "aiApiKey") ?? ""
         themeControl.selectedSegmentIndex = defaults.object(forKey: "keyboardTheme") as? Int ?? 0
     }
 
@@ -41,6 +47,9 @@ final class ViewController: UIViewController {
         defaults.set(autocorrectSwitch.isOn, forKey: "autocorrectEnabled")
         defaults.set(hapticSwitch.isOn, forKey: "hapticEnabled")
         defaults.set(numberRowSwitch.isOn, forKey: "numberRowEnabled")
+        defaults.set(aiSwitch.isOn, forKey: "aiEnabled")
+        defaults.set(aiProviderControl.selectedSegmentIndex, forKey: "aiProvider")
+        defaults.set(aiKeyField.text ?? "", forKey: "aiApiKey")
         defaults.set(themeControl.selectedSegmentIndex, forKey: "keyboardTheme")
         defaults.synchronize()
     }
@@ -194,6 +203,43 @@ final class ViewController: UIViewController {
         prefsStack.spacing = 12
         embed(prefsStack, in: prefsCard)
         stack.addArrangedSubview(prefsCard)
+
+        // 3.5 AI Assistant Card
+        stack.addArrangedSubview(makeSectionHeader("AI ASSISTANT"))
+        let aiCard = makeCard()
+        aiProviderControl.addTarget(self, action: #selector(preferenceChanged), for: .valueChanged)
+
+        aiKeyField.placeholder = "Optional API key (for Translate & Smart AI)"
+        aiKeyField.isSecureTextEntry = true
+        aiKeyField.autocapitalizationType = .none
+        aiKeyField.autocorrectionType = .no
+        aiKeyField.borderStyle = .roundedRect
+        aiKeyField.clearButtonMode = .whileEditing
+        aiKeyField.addTarget(self, action: #selector(preferenceChanged), for: .editingChanged)
+
+        let aiNote = UILabel()
+        aiNote.text = "Works offline for smart Sorani predictions, spelling fix, and formal templates. Add a free Gemini or OpenAI key for instant Kurdish ↔ English translation & AI rewrite."
+        aiNote.font = .preferredFont(forTextStyle: .caption1)
+        aiNote.textColor = .secondaryLabel
+        aiNote.numberOfLines = 0
+
+        let aiStack = UIStackView(arrangedSubviews: [
+            makeToggleRow(
+                symbol: "sparkles",
+                color: .systemIndigo,
+                title: "AI Toolbar (✨)",
+                subtitle: "Fix grammar, translate, smart reply & formal tone",
+                toggle: aiSwitch
+            ),
+            makeDivider(),
+            aiProviderControl,
+            aiKeyField,
+            aiNote
+        ])
+        aiStack.axis = .vertical
+        aiStack.spacing = 10
+        embed(aiStack, in: aiCard)
+        stack.addArrangedSubview(aiCard)
 
         // 4. Test Area Card
         stack.addArrangedSubview(makeSectionHeader("TEST KEYBOARD"))

@@ -16,14 +16,20 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private let defaults = UserDefaults(suiteName: "group.com.sorani.keyboard") ?? .standard
 
     private var currentPage: KeyboardPage = .letters
+    private var isAIMenuOpen = false
     private var showNumberRow: Bool { defaults.object(forKey: "numberRowEnabled") as? Bool ?? false }
     private var soundEnabled: Bool { defaults.object(forKey: "soundEnabled") as? Bool ?? true }
     private var autocorrectEnabled: Bool { defaults.object(forKey: "autocorrectEnabled") as? Bool ?? true }
     private var hapticEnabled: Bool { defaults.object(forKey: "hapticEnabled") as? Bool ?? true }
+    private var aiEnabled: Bool { defaults.object(forKey: "aiEnabled") as? Bool ?? true }
 
     private let mainStack = UIStackView()
+    private let topBarContainer = UIView()
     private let suggestionBar = UIStackView()
+    private let aiButton = UIButton(type: .system)
     private var suggestionButtons: [UIButton] = []
+    private let aiToolbar = UIStackView()
+    private let aiStatusLabel = UILabel()
     private let rowsStack = UIStackView()
 
     private var deleteTimer: Timer?
@@ -160,10 +166,25 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         mainStack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(mainStack)
 
+        topBarContainer.translatesAutoresizingMaskIntoConstraints = false
+        topBarContainer.heightAnchor.constraint(equalToConstant: 36).isActive = true
+
+        // Suggestion Bar (AI Sparkles button + 3 prediction slots)
         suggestionBar.axis = .horizontal
         suggestionBar.alignment = .center
         suggestionBar.spacing = 0
-        suggestionBar.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        suggestionBar.translatesAutoresizingMaskIntoConstraints = false
+        topBarContainer.addSubview(suggestionBar)
+
+        let sparkCfg = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+        aiButton.setImage(UIImage(systemName: "sparkles", withConfiguration: sparkCfg), for: .normal)
+        aiButton.tintColor = .systemIndigo
+        aiButton.backgroundColor = UIColor.systemIndigo.withAlphaComponent(0.16)
+        aiButton.layer.cornerRadius = 14
+        aiButton.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        aiButton.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        aiButton.addTarget(self, action: #selector(toggleAIMenu), for: .touchUpInside)
+        suggestionBar.addArrangedSubview(aiButton)
 
         for i in 0..<3 {
             let btn = UIButton(type: .system)
@@ -189,11 +210,63 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             suggestionButtons[2].widthAnchor.constraint(equalTo: suggestionButtons[0].widthAnchor).isActive = true
         }
 
+        // AI Toolbar (hidden until ✨ is tapped)
+        aiToolbar.axis = .horizontal
+        aiToolbar.alignment = .center
+        aiToolbar.spacing = 6
+        aiToolbar.isHidden = true
+        aiToolbar.translatesAutoresizingMaskIntoConstraints = false
+        topBarContainer.addSubview(aiToolbar)
+
+        let closeAI = UIButton(type: .system)
+        closeAI.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
+        closeAI.tintColor = .secondaryLabel
+        closeAI.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        closeAI.addTarget(self, action: #selector(toggleAIMenu), for: .touchUpInside)
+        aiToolbar.addArrangedSubview(closeAI)
+
+        let aiActions: [(String, SoraniAIAction)] = [
+            ("✨ چاککردن", .fix),
+            ("🌐 وەرگێڕان", .translate),
+            ("💬 وەڵام", .reply),
+            ("✍️ فەرمی", .formal)
+        ]
+        for (idx, item) in aiActions.enumerated() {
+            let pill = UIButton(type: .system)
+            pill.tag = idx
+            pill.setTitle(item.0, for: .normal)
+            pill.titleLabel?.font = .systemFont(ofSize: 13, weight: .medium)
+            pill.layer.cornerRadius = 13
+            pill.addTarget(self, action: #selector(aiActionTapped(_:)), for: .touchUpInside)
+            aiToolbar.addArrangedSubview(pill)
+        }
+
+        aiStatusLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        aiStatusLabel.textAlignment = .center
+        aiStatusLabel.isHidden = true
+        aiStatusLabel.translatesAutoresizingMaskIntoConstraints = false
+        topBarContainer.addSubview(aiStatusLabel)
+
+        NSLayoutConstraint.activate([
+            suggestionBar.topAnchor.constraint(equalTo: topBarContainer.topAnchor),
+            suggestionBar.bottomAnchor.constraint(equalTo: topBarContainer.bottomAnchor),
+            suggestionBar.leadingAnchor.constraint(equalTo: topBarContainer.leadingAnchor, constant: 4),
+            suggestionBar.trailingAnchor.constraint(equalTo: topBarContainer.trailingAnchor, constant: -4),
+
+            aiToolbar.topAnchor.constraint(equalTo: topBarContainer.topAnchor),
+            aiToolbar.bottomAnchor.constraint(equalTo: topBarContainer.bottomAnchor),
+            aiToolbar.leadingAnchor.constraint(equalTo: topBarContainer.leadingAnchor, constant: 4),
+            aiToolbar.trailingAnchor.constraint(equalTo: topBarContainer.trailingAnchor, constant: -4),
+
+            aiStatusLabel.centerXAnchor.constraint(equalTo: topBarContainer.centerXAnchor),
+            aiStatusLabel.centerYAnchor.constraint(equalTo: topBarContainer.centerYAnchor)
+        ])
+
         rowsStack.axis = .vertical
         rowsStack.spacing = 10
         rowsStack.distribution = .fill
 
-        mainStack.addArrangedSubview(suggestionBar)
+        mainStack.addArrangedSubview(topBarContainer)
         mainStack.addArrangedSubview(rowsStack)
 
         NSLayoutConstraint.activate([
@@ -208,14 +281,29 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         view.backgroundColor = keyboardBackgroundColor
         rowsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
 
-        suggestionBar.isHidden = !autocorrectEnabled || currentPage == .emoji
+        let showTopBar = (autocorrectEnabled || aiEnabled) && currentPage != .emoji
+        topBarContainer.isHidden = !showTopBar
+        aiButton.isHidden = !aiEnabled
+
+        suggestionBar.isHidden = isAIMenuOpen || (!autocorrectEnabled && !aiEnabled)
+        aiToolbar.isHidden = !isAIMenuOpen
+
         for btn in suggestionButtons {
             btn.setTitleColor(keyTextColor, for: .normal)
             btn.backgroundColor = .clear
+            btn.isHidden = !autocorrectEnabled
         }
-        for sub in suggestionBar.arrangedSubviews where !(sub is UIButton) {
+        for sub in suggestionBar.arrangedSubviews where sub !== aiButton && !(sub is UIButton) {
             sub.backgroundColor = dividerColor
+            sub.isHidden = !autocorrectEnabled
         }
+        for sub in aiToolbar.arrangedSubviews {
+            if let pill = sub as? UIButton, pill.currentTitle != nil {
+                pill.setTitleColor(keyTextColor, for: .normal)
+                pill.backgroundColor = specialKeyColor
+            }
+        }
+        aiStatusLabel.textColor = keyTextColor
 
         if showNumberRow && (currentPage == .letters || currentPage == .shiftedLetters) {
             rowsStack.addArrangedSubview(makeKeyRow(numbersRow, height: 38))
@@ -253,7 +341,6 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     private func updateReturnKeyAppearance() {
-        // Re-evaluates return key label when switching fields
         if currentPage != .emoji {
             rebuildKeyboard()
         }
@@ -461,6 +548,51 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         }
     }
 
+    // MARK: - AI Actions
+    @objc private func toggleAIMenu() {
+        playAppleKeyClick()
+        isAIMenuOpen.toggle()
+        rebuildKeyboard()
+    }
+
+    @objc private func aiActionTapped(_ sender: UIButton) {
+        playAppleKeyClick()
+        let actions: [SoraniAIAction] = [.fix, .translate, .reply, .formal]
+        guard sender.tag < actions.count else { return }
+        let action = actions[sender.tag]
+        let existingText = textDocumentProxy.documentContextBeforeInput ?? ""
+
+        aiToolbar.isHidden = true
+        aiStatusLabel.text = "✨ کاردەکات..."
+        aiStatusLabel.isHidden = false
+
+        SoraniAIClient.shared.perform(action: action, text: existingText) { [weak self] result in
+            guard let self = self else { return }
+            self.aiStatusLabel.isHidden = true
+            switch result {
+            case .success(let output):
+                if action != .reply && !existingText.isEmpty {
+                    for _ in 0..<existingText.count {
+                        self.textDocumentProxy.deleteBackward()
+                    }
+                } else if action == .reply && !existingText.isEmpty && !existingText.hasSuffix(" ") {
+                    self.textDocumentProxy.insertText("\n")
+                }
+                self.textDocumentProxy.insertText(output)
+                self.isAIMenuOpen = false
+                self.rebuildKeyboard()
+                self.updateSuggestions()
+            case .failure(let msg):
+                self.aiStatusLabel.text = msg
+                self.aiStatusLabel.isHidden = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+                    self.aiStatusLabel.isHidden = true
+                    self.aiToolbar.isHidden = !self.isAIMenuOpen
+                }
+            }
+        }
+    }
+
     // MARK: - Key Actions
     @objc private func keyTouchDown(_ sender: UIButton) {
         playAppleKeyClick()
@@ -537,6 +669,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     @objc private func emojiModeTapped() {
         playAppleKeyClick()
+        isAIMenuOpen = false
         currentPage = (currentPage == .emoji) ? .letters : .emoji
         rebuildKeyboard()
     }
@@ -549,12 +682,13 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 
     @objc private func spaceTapped() {
         playAppleKeyClick()
+        let prev = previousWordBeforeCurrent()
         if autocorrectEnabled, let word = currentWordBeforeCursor(),
            let corrected = SoraniAutocorrect.shared.bestAutocorrection(for: word) {
             replaceCurrentWord(with: corrected)
-            SoraniAutocorrect.shared.recordWord(corrected)
+            SoraniAutocorrect.shared.recordWord(corrected, previousWord: prev)
         } else if let word = currentWordBeforeCursor() {
-            SoraniAutocorrect.shared.recordWord(word)
+            SoraniAutocorrect.shared.recordWord(word, previousWord: prev)
         }
         textDocumentProxy.insertText(" ")
         updateSuggestions()
@@ -563,7 +697,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     @objc private func returnTapped() {
         playAppleKeyClick()
         if let word = currentWordBeforeCursor() {
-            SoraniAutocorrect.shared.recordWord(word)
+            SoraniAutocorrect.shared.recordWord(word, previousWord: previousWordBeforeCurrent())
         }
         textDocumentProxy.insertText("\n")
         updateSuggestions()
@@ -591,9 +725,10 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     @objc private func suggestionTapped(_ sender: UIButton) {
         guard let title = sender.title(for: .normal), !title.isEmpty else { return }
         playAppleKeyClick()
+        let prev = previousWordBeforeCurrent()
         replaceCurrentWord(with: title)
         textDocumentProxy.insertText(" ")
-        SoraniAutocorrect.shared.recordWord(title)
+        SoraniAutocorrect.shared.recordWord(title, previousWord: prev)
         updateSuggestions()
     }
 
@@ -612,6 +747,17 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         return word.isEmpty ? nil : word
     }
 
+    private func previousWordBeforeCurrent() -> String? {
+        guard let before = textDocumentProxy.documentContextBeforeInput, !before.isEmpty else { return nil }
+        let words = before
+            .components(separatedBy: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
+            .filter { !$0.isEmpty }
+        if before.last?.isWhitespace == true {
+            return words.last
+        }
+        return words.count >= 2 ? words[words.count - 2] : nil
+    }
+
     private func replaceCurrentWord(with replacement: String) {
         if let existing = currentWordBeforeCursor() {
             for _ in 0..<existing.count {
@@ -624,7 +770,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private func updateSuggestions() {
         guard autocorrectEnabled else { return }
         let word = currentWordBeforeCursor() ?? ""
-        let list = word.isEmpty ? ["بە", "لە", "کە"] : SoraniAutocorrect.shared.suggestions(for: word, limit: 3)
+        let prev = previousWordBeforeCurrent()
+        let list = SoraniAutocorrect.shared.suggestions(for: word, previousWord: prev, limit: 3)
         for i in 0..<suggestionButtons.count {
             let title = i < list.count ? list[i] : ""
             suggestionButtons[i].setTitle(title, for: .normal)
