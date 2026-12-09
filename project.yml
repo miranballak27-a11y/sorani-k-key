@@ -17,8 +17,6 @@ targets:
     platform: iOS
     sources:
       - path: SoraniKeyboard
-    info:
-      path: SoraniKeyboard/Info.plist
     entitlements:
       path: SoraniKeyboard/SoraniKeyboard.entitlements
     settings:
@@ -39,8 +37,6 @@ targets:
     platform: iOS
     sources:
       - path: SoraniKeyboardExtension
-    info:
-      path: SoraniKeyboardExtension/Info.plist
     entitlements:
       path: SoraniKeyboardExtension/SoraniKeyboardExtension.entitlements
     settings:
