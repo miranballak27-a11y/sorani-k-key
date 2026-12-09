@@ -7,6 +7,11 @@ enum SoraniAIAction: String {
     case formal = "formal"
 }
 
+struct SoraniAIError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
 final class SoraniAIClient {
     static let shared = SoraniAIClient()
 
@@ -24,7 +29,7 @@ final class SoraniAIClient {
         (defaults.string(forKey: "aiApiKey") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    func perform(action: SoraniAIAction, text: String, completion: @escaping (Result<String, String>) -> Void) {
+    func perform(action: SoraniAIAction, text: String, completion: @escaping (Result<String, SoraniAIError>) -> Void) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
 
         // Offline instant fix works even without an API key
@@ -43,7 +48,7 @@ final class SoraniAIClient {
                 let base = SoraniAutocorrect.shared.polishTextOffline(trimmed)
                 completion(.success(base.isEmpty ? "سڵاو و ڕێز، هیوادارم تەندروست و سەرکەوتوو بن." : "سڵاو و ڕێز، \(base)"))
             case .translate, .fix:
-                completion(.failure("Add a free Gemini or OpenAI key in KurdKey app"))
+                completion(.failure(SoraniAIError(message: "Add a free Gemini or OpenAI key in KurdKey app")))
             }
             return
         }
@@ -67,9 +72,9 @@ final class SoraniAIClient {
         }
     }
 
-    private func callGemini(prompt: String, key: String, completion: @escaping (Result<String, String>) -> Void) {
+    private func callGemini(prompt: String, key: String, completion: @escaping (Result<String, SoraniAIError>) -> Void) {
         guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=\(key)") else {
-            completion(.failure("Invalid Gemini URL"))
+            completion(.failure(SoraniAIError(message: "Invalid Gemini URL")))
             return
         }
         var req = URLRequest(url: url)
@@ -83,7 +88,7 @@ final class SoraniAIClient {
 
         URLSession.shared.dataTask(with: req) { data, _, error in
             if let error = error {
-                DispatchQueue.main.async { completion(.failure(error.localizedDescription)) }
+                DispatchQueue.main.async { completion(.failure(SoraniAIError(message: error.localizedDescription))) }
                 return
             }
             guard let data = data,
@@ -92,7 +97,7 @@ final class SoraniAIClient {
                   let content = candidates.first?["content"] as? [String: Any],
                   let parts = content["parts"] as? [[String: Any]],
                   let reply = parts.first?["text"] as? String else {
-                DispatchQueue.main.async { completion(.failure("AI response error")) }
+                DispatchQueue.main.async { completion(.failure(SoraniAIError(message: "AI response error"))) }
                 return
             }
             DispatchQueue.main.async {
@@ -101,9 +106,9 @@ final class SoraniAIClient {
         }.resume()
     }
 
-    private func callOpenAI(prompt: String, key: String, completion: @escaping (Result<String, String>) -> Void) {
+    private func callOpenAI(prompt: String, key: String, completion: @escaping (Result<String, SoraniAIError>) -> Void) {
         guard let url = URL(string: "https://api.openai.com/v1/chat/completions") else {
-            completion(.failure("Invalid OpenAI URL"))
+            completion(.failure(SoraniAIError(message: "Invalid OpenAI URL")))
             return
         }
         var req = URLRequest(url: url)
@@ -120,7 +125,7 @@ final class SoraniAIClient {
 
         URLSession.shared.dataTask(with: req) { data, _, error in
             if let error = error {
-                DispatchQueue.main.async { completion(.failure(error.localizedDescription)) }
+                DispatchQueue.main.async { completion(.failure(SoraniAIError(message: error.localizedDescription))) }
                 return
             }
             guard let data = data,
@@ -128,7 +133,7 @@ final class SoraniAIClient {
                   let choices = json["choices"] as? [[String: Any]],
                   let msg = choices.first?["message"] as? [String: Any],
                   let reply = msg["content"] as? String else {
-                DispatchQueue.main.async { completion(.failure("AI response error")) }
+                DispatchQueue.main.async { completion(.failure(SoraniAIError(message: "AI response error"))) }
                 return
             }
             DispatchQueue.main.async {

@@ -582,8 +582,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
                 self.isAIMenuOpen = false
                 self.rebuildKeyboard()
                 self.updateSuggestions()
-            case .failure(let msg):
-                self.aiStatusLabel.text = msg
+            case .failure(let err):
+                self.aiStatusLabel.text = err.message
                 self.aiStatusLabel.isHidden = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
                     self.aiStatusLabel.isHidden = true
