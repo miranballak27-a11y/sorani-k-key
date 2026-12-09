@@ -1,0 +1,50 @@
+name: SoraniKeyboard
+options:
+  bundleIdPrefix: com.sorani
+  deploymentTarget:
+    iOS: "15.0"
+  xcodeVersion: "15.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_BITCODE: NO
+
+targets:
+  SoraniKeyboard:
+    type: application
+    platform: iOS
+    sources:
+      - path: SoraniKeyboard
+    info:
+      path: SoraniKeyboard/Info.plist
+    entitlements:
+      path: SoraniKeyboard/SoraniKeyboard.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sorani.keyboard
+        PRODUCT_NAME: "Sorani Keyboard"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: "AppIcon"
+    dependencies:
+      - target: SoraniKeyboardExtension
+        embed: true
+
+  SoraniKeyboardExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SoraniKeyboardExtension
+    info:
+      path: SoraniKeyboardExtension/Info.plist
+    entitlements:
+      path: SoraniKeyboardExtension/SoraniKeyboardExtension.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sorani.keyboard.extension
+        PRODUCT_NAME: "SoraniKeyboardExtension"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SKIP_INSTALL: YES
